@@ -1,0 +1,1059 @@
+<!doctype html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<title>암산·구구단 스피드</title>
+<style>
+  /* 초등 저·중학년 암산·구구단 스피드 게임
+     홈(기록 요약 + 모드 선택 + 오답 노트) → 게임(4지선다) → 결과 */
+  *{box-sizing:border-box}
+  :root{
+    --ground:#F6F7F9; --card:#FFFFFF; --fill:#F3F4F6;
+    --text:#111214; --quiet:#6B7078; --faint:#9AA0A8;
+    --key:#111214; --on-key:#FFFFFF;
+    --ok:#15803D; --ok-bg:rgba(21,128,61,.10); --on-ok:#FFFFFF;
+    --bad:#C0392B; --bad-bg:rgba(192,57,43,.10); --on-bad:#FFFFFF;
+    --amber:#B45309; --amber-bg:rgba(245,158,11,.16);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --ground:#101114; --card:#1B1D22; --fill:rgb(255 255 255 / .07);
+      --text:#F4F5F7; --quiet:#B6BAC4; --faint:#7E8490;
+      --key:#F4F5F7; --on-key:#111214;
+      --ok:#4ADE80; --ok-bg:rgba(74,222,128,.14); --on-ok:#052E16;
+      --bad:#F87171; --bad-bg:rgba(248,113,113,.14); --on-bad:#450A0A;
+      --amber:#FBBF24; --amber-bg:rgba(251,191,36,.16);
+    }
+  }
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--ground); color:var(--text);
+    font-family:Pretendard,system-ui,-apple-system,sans-serif;
+    font-variant-numeric:tabular-nums; word-break:keep-all; overflow-wrap:break-word;
+    -webkit-tap-highlight-color:transparent; line-height:1.45;
+  }
+  button{font:inherit; color:inherit; background:none; border:0; padding:0; margin:0; cursor:pointer; -webkit-tap-highlight-color:transparent;}
+  button:focus-visible{outline:2px solid var(--key); outline-offset:2px;}
+  h1,h2,h3,p,ul{margin:0; padding:0}
+  ul{list-style:none}
+  [hidden]{display:none !important}
+  .glyph{width:20px; height:20px; flex:none; display:inline-block; vertical-align:middle;}
+
+  .wrap{max-width:600px; margin:0 auto; padding:16px 16px calc(30px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:12px;}
+  .screen{display:flex; flex-direction:column; gap:12px; min-width:0;}
+  .home-top{padding:4px 2px 0;}
+  h1{font-family:Jua,Pretendard,sans-serif; font-weight:400; font-size:26px; line-height:1.15; letter-spacing:-.01em; text-wrap:balance;}
+
+  /* 상단 기록 요약 카드 (백드롭) */
+  .hero{
+    background:#14181F radial-gradient(120% 140% at 100% 0%, #3B4C66 0%, rgba(59,76,102,0) 55%), linear-gradient(135deg, #1E2735 0%, #14181F 62%, #10131A 100%);
+    color:#FFFFFF; border-radius:20px; padding:18px 18px 16px; overflow:hidden;
+    display:flex; flex-direction:column; gap:8px;
+  }
+  .h-label{font-size:13px; color:rgb(255 255 255 / .72);}
+  .h-big{display:flex; align-items:baseline; gap:6px; line-height:1.05;}
+  .h-big b{font-family:Jua,Pretendard,sans-serif; font-size:44px; font-weight:400; letter-spacing:-.01em;}
+  .h-big span{font-size:16px; color:rgb(255 255 255 / .78);}
+  .h-row{display:flex; gap:8px; margin-top:4px;}
+  .h-cell{flex:1; min-width:0; background:rgb(255 255 255 / .12); border-radius:12px; padding:9px 12px; display:flex; flex-direction:column; gap:1px;}
+  .h-cell span{font-size:12px; color:rgb(255 255 255 / .72);}
+  .h-cell b{font-size:17px; font-weight:700;}
+
+  /* 카드 */
+  .card{background:var(--card); border-radius:20px; padding:16px; display:flex; flex-direction:column; gap:10px; min-width:0;}
+  .card-head{display:flex; justify-content:space-between; align-items:baseline; gap:10px;}
+  .card h2{font-family:Jua,Pretendard,sans-serif; font-weight:400; font-size:21px; line-height:1.2;}
+  .best{font-size:12.5px; color:var(--quiet); white-space:nowrap;}
+  .best b{color:var(--text); font-weight:700;}
+  .sub{font-size:13px; color:var(--quiet); margin-top:-5px;}
+
+  .chips{display:flex; gap:8px; overflow-x:auto; min-width:0; margin:0 -16px; padding:2px 16px 4px; scrollbar-width:none;}
+  .chips::-webkit-scrollbar{display:none;}
+  .chip{flex:none; min-height:44px; min-width:52px; padding:0 14px; border-radius:999px; background:var(--fill); color:var(--text); font-size:14.5px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; transition:transform .12s ease-out, background-color .15s ease-out;}
+  .chip:active{transform:scale(.97)}
+  .chip.on{background:var(--key); color:var(--on-key);}
+
+  .btn{width:100%; min-height:54px; border-radius:14px; font-family:Jua,Pretendard,sans-serif; font-size:18px; display:flex; align-items:center; justify-content:center; gap:6px; transition:transform .12s ease-out, opacity .15s ease-out;}
+  .btn:active{transform:scale(.97)}
+  .btn.key{background:var(--key); color:var(--on-key);}
+  .btn.soft{background:var(--card); color:var(--text);}
+
+  .tiles{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  .tile{background:var(--card); border-radius:20px; padding:14px 14px 13px; text-align:left; display:flex; flex-direction:column; gap:2px; min-height:118px; min-width:0; transition:transform .12s ease-out;}
+  .tile:active{transform:scale(.97)}
+  .t-title{font-family:Jua,Pretendard,sans-serif; font-size:18px; line-height:1.25;}
+  .t-sub{font-size:12.5px; color:var(--quiet); line-height:1.4;}
+  .t-best{margin-top:auto; padding-top:8px; font-size:12px; color:var(--quiet);}
+  .t-best b{color:var(--text); font-weight:700;}
+
+  .wrong-empty{font-size:14px; color:var(--quiet);}
+  .wrong-list{display:flex; flex-direction:column; gap:2px; min-width:0;}
+  .wrong-item{display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:44px; padding:2px 0;}
+  .wrong-item .wq{font-size:17px; font-weight:700;}
+  .wrong-item .wa{font-size:13.5px; color:var(--quiet); white-space:nowrap;}
+  .wrong-item .wa b{color:var(--text); font-weight:700;}
+
+  /* 게임 화면 */
+  .game-top{display:flex; align-items:center; gap:8px; padding:2px 0;}
+  .iconbtn{width:44px; height:44px; border-radius:12px; background:var(--card); color:var(--text); display:flex; align-items:center; justify-content:center; flex:none; transition:transform .12s ease-out;}
+  .iconbtn:active{transform:scale(.97)}
+  .g-title{font-family:Jua,Pretendard,sans-serif; font-size:19px; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .g-progress{font-family:Jua,Pretendard,sans-serif; font-size:16px; color:var(--quiet); white-space:nowrap;}
+  .timer-track{height:8px; border-radius:999px; background:var(--fill); overflow:hidden;}
+  .timer-fill{height:100%; width:100%; background:var(--key); border-radius:999px; transition:width .1s linear;}
+  .timer-fill.low{background:var(--bad);}
+
+  .scorebar{display:flex; justify-content:space-between; align-items:center; gap:10px; padding:0 2px; min-height:36px;}
+  .score{font-size:13px; color:var(--quiet); display:flex; align-items:baseline; gap:6px;}
+  .score b{font-family:Jua,Pretendard,sans-serif; font-size:22px; font-weight:400; color:var(--text);}
+  .combo{font-size:14px; font-weight:800; color:var(--amber); background:var(--amber-bg); border-radius:999px; padding:6px 12px; white-space:nowrap;}
+  .combo.pop{animation:pop .22s ease-out;}
+  @keyframes pop{0%{transform:scale(.85)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+
+  .qcard{background:var(--card); border-radius:20px; padding:26px 16px 20px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; min-height:196px;}
+  .q-text{font-family:Jua,Pretendard,sans-serif; font-size:clamp(42px, 13vw, 60px); line-height:1.05; white-space:nowrap;}
+  .feedback{min-height:24px; font-size:15px; font-weight:700; text-align:center;}
+  .feedback.ok{color:var(--ok);}
+  .feedback.bad{color:var(--bad);}
+
+  .choices{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .choice{min-height:clamp(76px, 19vw, 100px); border-radius:16px; background:var(--card); color:var(--text); font-family:Jua,Pretendard,sans-serif; font-size:clamp(28px, 8vw, 34px); display:flex; align-items:center; justify-content:center; transition:transform .12s ease-out, background-color .15s ease-out, color .15s ease-out, opacity .15s ease-out;}
+  .choice:active{transform:scale(.97)}
+  .choice:disabled{cursor:default;}
+  .choice.ok{background:var(--ok); color:var(--on-ok);}
+  .choice.bad{background:var(--bad); color:var(--on-bad);}
+  .choice.dim{opacity:.4;}
+
+  /* 결과 화면 */
+  .result-card{align-items:center; text-align:center; padding:24px 16px 18px; gap:6px;}
+  .res-kicker{font-size:14px; font-weight:700; color:var(--quiet);}
+  .res-score{display:flex; align-items:baseline; gap:4px;}
+  .res-score b{font-family:Jua,Pretendard,sans-serif; font-size:46px; font-weight:400; line-height:1.05;}
+  .res-score span{font-size:18px; color:var(--quiet);}
+  .new-record{font-size:13px; font-weight:800; color:var(--ok); background:var(--ok-bg); border-radius:999px; padding:5px 12px;}
+  .res-stats{display:flex; width:100%; gap:8px; margin-top:10px;}
+  .res-stats > div{flex:1; min-width:0; background:var(--fill); border-radius:12px; padding:10px 6px; display:flex; flex-direction:column; align-items:center; gap:2px;}
+  .res-stats span{font-size:12px; color:var(--quiet);}
+  .res-stats b{font-size:17px; font-weight:700; white-space:nowrap;}
+  .res-wrong h2{font-size:18px;}
+  .res-actions{display:flex; flex-direction:column; gap:10px;}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none !important; transition:none !important;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+
+  <!-- ================= 홈 ================= -->
+  <section id="home" class="screen">
+    <header class="home-top">
+      <h1>암산·구구단 스피드</h1>
+    </header>
+
+    <section class="hero" aria-label="오늘의 기록">
+      <div class="h-label">오늘 푼 문제</div>
+      <div class="h-big"><b id="todayCount">0</b><span>문제</span></div>
+      <div class="h-row">
+        <div class="h-cell"><span>모은 별</span><b id="starCount">0개</b></div>
+        <div class="h-cell"><span>최고 점수</span><b id="topBest">0점</b></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>구구단 마스터</h2>
+        <span class="best" id="bestGugudan">최고 기록 없음</span>
+      </div>
+      <p class="sub">전체 2~20단 · 기본 2~9단 · 도전 10~20단, 고른 단으로 10문제</p>
+      <div class="chips" id="danChips" role="group" aria-label="단 선택"></div>
+      <button type="button" class="btn key" id="startGugudan">시작하기</button>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>덧셈·뺄셈</h2>
+        <span class="best" id="bestAddsub">최고 기록 없음</span>
+      </div>
+      <p class="sub">한 자리·두 자리 · 10문제</p>
+      <div class="chips" id="levelChips" role="group" aria-label="난이도 선택"></div>
+      <button type="button" class="btn key" id="startAddsub">시작하기</button>
+    </section>
+
+    <div class="tiles">
+      <button type="button" class="tile" id="startSpeed">
+        <span class="t-title">스피드 60초</span>
+        <span class="t-sub">시간 안에 최대한!<br>연속 콤보 보너스</span>
+        <span class="t-best" id="bestSpeed">최고 기록 없음</span>
+      </button>
+      <button type="button" class="tile" id="startPractice">
+        <span class="t-title">10문제 연습</span>
+        <span class="t-sub">시간 제한 없이<br>차근차근</span>
+        <span class="t-best" id="bestPractice">최고 기록 없음</span>
+      </button>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>오답 노트</h2>
+        <span class="best" id="wrongCount"></span>
+      </div>
+      <p class="wrong-empty" id="wrongEmpty">틀린 문제가 없어요. 멋져요!</p>
+      <ul class="wrong-list" id="wrongList"></ul>
+      <button type="button" class="btn key" id="wrongPracticeBtn" hidden>틀린 문제 다시 풀기</button>
+    </section>
+  </section>
+
+  <!-- ================= 게임 ================= -->
+  <section id="game" class="screen" hidden>
+    <header class="game-top">
+      <button type="button" class="iconbtn" id="backBtn" aria-label="그만하기"><svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
+      <div class="g-title" id="gameTitle">구구단 마스터</div>
+      <div class="g-progress" id="gameProgress">1 / 10</div>
+    </header>
+
+    <div id="timerBox" hidden>
+      <div class="timer-track"><div class="timer-fill" id="timerFill"></div></div>
+    </div>
+
+    <div class="scorebar">
+      <div class="score"><span>점수</span><b id="scoreVal">0</b></div>
+      <div class="combo" id="comboBadge" hidden>🔥 <span id="comboVal">2</span>연속!</div>
+    </div>
+
+    <div class="qcard">
+      <div class="q-text" id="qText">7 × 8 = ?</div>
+      <div class="feedback" id="feedback" aria-live="polite"></div>
+    </div>
+
+    <div class="choices" id="choices"></div>
+  </section>
+
+  <!-- ================= 결과 ================= -->
+  <section id="result" class="screen" hidden>
+    <div class="card result-card">
+      <div class="res-kicker" id="resKicker">10문제 완료!</div>
+      <div class="res-score"><b id="resScore">0</b><span>점</span></div>
+      <div class="new-record" id="resRecord" hidden>새 기록!</div>
+      <div class="res-stats">
+        <div><span>맞힌 문제</span><b id="resCorrect">0 / 10</b></div>
+        <div><span>최고 연속</span><b id="resCombo">0연속</b></div>
+        <div><span>모은 별</span><b id="resStars">0개</b></div>
+      </div>
+    </div>
+
+    <div class="card res-wrong" id="resWrongCard" hidden>
+      <div class="card-head"><h2 id="resWrongTitle">이번에 틀린 문제</h2></div>
+      <ul class="wrong-list" id="resWrongList"></ul>
+    </div>
+
+    <div class="res-actions">
+      <button type="button" class="btn key" id="againBtn">한 번 더</button>
+      <button type="button" class="btn soft" id="homeBtn">모드 고르기</button>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ==== MG LOGIC START ==== */
+  var MG_MAX_WRONG = 50;
+
+  function mgRandInt(rng, min, max) {
+    return Math.floor(rng() * (max - min + 1)) + min;
+  }
+  function mgShuffle(rng, arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(rng() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function mgMakeQ(kind, p) {
+    var q, ans;
+    if (kind === 'mul') { q = p.a + ' × ' + p.b; ans = p.a * p.b; }
+    else if (kind === 'add') { q = p.a + ' + ' + p.b; ans = p.a + p.b; }
+    else { q = p.a + ' − ' + p.b; ans = p.a - p.b; }
+    return { q: q, a: ans, kind: kind, p: { a: p.a, b: p.b } };
+  }
+  function mgQKey(q) { return String(q).replace(/\s+/g, ''); }
+
+  /* --- 문제 생성 ---
+     dan: 0 = 전체(2~20), -1 = 기본(2~9), -2 = 도전(10~20), 2~20 = 특정 단
+     곱하는 수(b): 2~9단은 1~9, 10~20단은 1~20 */
+  function mgGugudanRange(dan) {
+    if (dan === -1) return { aMin: 2, aMax: 9 };
+    if (dan === -2) return { aMin: 10, aMax: 20 };
+    if (!dan || dan === 0) return { aMin: 2, aMax: 20 };
+    return { aMin: dan, aMax: dan };
+  }
+  function mgGugudanQ(dan, rng, avoidKey) {
+    var q = null;
+    var r = mgGugudanRange(dan);
+    for (var t = 0; t < 6; t++) {
+      var a = mgRandInt(rng, r.aMin, r.aMax);
+      var bMax = a <= 9 ? 9 : 20;
+      var b = mgRandInt(rng, 1, bMax);
+      q = mgMakeQ('mul', { a: a, b: b });
+      if (!avoidKey || mgQKey(q.q) !== avoidKey) return q;
+    }
+    return q;
+  }
+
+  function mgEasyAddSub(rng, avoidKey) {
+    var q = null;
+    for (var t = 0; t < 8; t++) {
+      var pick = mgRandInt(rng, 0, 9);
+      var cand;
+      if (pick <= 2) { /* 한 자리 + 한 자리 */
+        cand = mgMakeQ('add', { a: mgRandInt(rng, 2, 9), b: mgRandInt(rng, 2, 9) });
+      } else if (pick <= 4) { /* 20 이하 뺄셈 */
+        var b1 = mgRandInt(rng, 2, 9);
+        var a1 = mgRandInt(rng, b1 + 1, 18);
+        cand = mgMakeQ('sub', { a: a1, b: b1 });
+      } else if (pick <= 6) { /* 두 자리 + 한 자리 (받아올림 없이) */
+        var ones1 = mgRandInt(rng, 0, 8);
+        var tens1 = mgRandInt(rng, 1, 4);
+        cand = mgMakeQ('add', { a: tens1 * 10 + ones1, b: mgRandInt(rng, 1, 9 - ones1) });
+      } else if (pick <= 8) { /* 두 자리 − 한 자리 (받아내림 없이) */
+        var ones2 = mgRandInt(rng, 1, 9);
+        var tens2 = mgRandInt(rng, 1, 4);
+        cand = mgMakeQ('sub', { a: tens2 * 10 + ones2, b: mgRandInt(rng, 1, ones2) });
+      } else { /* 십의 배수 덧셈/뺄셈 */
+        if (rng() < 0.5) {
+          cand = mgMakeQ('add', { a: mgRandInt(rng, 1, 4) * 10, b: mgRandInt(rng, 1, 4) * 10 });
+        } else {
+          var t3 = mgRandInt(rng, 3, 9);
+          cand = mgMakeQ('sub', { a: t3 * 10, b: mgRandInt(rng, 1, t3 - 1) * 10 });
+        }
+      }
+      q = cand;
+      if (!avoidKey || mgQKey(q.q) !== avoidKey) return q;
+    }
+    return q;
+  }
+
+  function mgNormalAddSub(rng, avoidKey) {
+    var q = null;
+    for (var t = 0; t < 8; t++) {
+      var pick = mgRandInt(rng, 0, 9);
+      var cand;
+      if (pick <= 3) { /* 두 자리 + 두 자리 */
+        cand = mgMakeQ('add', { a: mgRandInt(rng, 12, 89), b: mgRandInt(rng, 12, 89) });
+      } else if (pick <= 6) { /* 두 자리 − 두 자리 */
+        var a1 = mgRandInt(rng, 31, 99);
+        cand = mgMakeQ('sub', { a: a1, b: mgRandInt(rng, 11, a1 - 10) });
+      } else if (pick <= 8) { /* 두 자리 + 한 자리 (받아올림) */
+        var ones1 = mgRandInt(rng, 4, 9);
+        var tens1 = mgRandInt(rng, 1, 8);
+        cand = mgMakeQ('add', { a: tens1 * 10 + ones1, b: mgRandInt(rng, 10 - ones1, 9) });
+      } else { /* 두 자리 − 한 자리 (받아내림) */
+        var ones2 = mgRandInt(rng, 0, 8);
+        var tens2 = mgRandInt(rng, 2, 9);
+        cand = mgMakeQ('sub', { a: tens2 * 10 + ones2, b: mgRandInt(rng, ones2 + 1, 9) });
+      }
+      q = cand;
+      if (!avoidKey || mgQKey(q.q) !== avoidKey) return q;
+    }
+    return q;
+  }
+
+  function mgAddSubQ(level, rng, avoidKey) {
+    return level === 'normal' ? mgNormalAddSub(rng, avoidKey) : mgEasyAddSub(rng, avoidKey);
+  }
+
+  function mgSpeedQ(rng, avoidKey) {
+    var r = rng();
+    if (r < 0.55) return mgGugudanQ(-1, rng, avoidKey);
+    if (r < 0.85) return mgEasyAddSub(rng, avoidKey);
+    return mgNormalAddSub(rng, avoidKey);
+  }
+
+  function mgPracticeQ(rng, avoidKey) {
+    var r = rng();
+    if (r < 0.5) return mgGugudanQ(-1, rng, avoidKey);
+    if (r < 0.75) return mgEasyAddSub(rng, avoidKey);
+    return mgNormalAddSub(rng, avoidKey);
+  }
+
+  function mgBuildQuestions(mode, opts, rng) {
+    opts = opts || {};
+    var out = [];
+    if (mode === 'wrong') {
+      var items = mgShuffle(rng, opts.items || []);
+      for (var i = 0; i < items.length && i < 10; i++) {
+        var it = items[i];
+        out.push({ q: it.q, a: it.a, kind: it.kind, p: { a: it.p.a, b: it.p.b } });
+      }
+      return out;
+    }
+    var count = opts.count || 10;
+    var prev = null;
+    for (var n = 0; n < count; n++) {
+      var q;
+      if (mode === 'gugudan') q = mgGugudanQ(opts.dan || 0, rng, prev);
+      else if (mode === 'addsub') q = mgAddSubQ(opts.level || 'easy', rng, prev);
+      else if (mode === 'practice') q = mgPracticeQ(rng, prev);
+      else q = mgSpeedQ(rng, prev);
+      prev = mgQKey(q.q);
+      out.push(q);
+    }
+    return out;
+  }
+
+  /* --- 똑똑한 오답 보기 4개 (정답 포함, 섞어서) ---
+     구구단: 이웃한 단(±b)·±단(±a)·(a±1)(b±1), 끝자리 같은 수(±10·±20·±30), ±1~3
+     덧셈·뺄셈: ±1~3, ±10·±9·±11·±20 */
+  function mgChoices(q, rng) {
+    var ans = q.a;
+    var minV = q.kind === 'mul' ? 1 : 0;
+    var maxV;
+    if (q.kind === 'mul') maxV = (q.p.a <= 9 && q.p.b <= 9) ? 99 : 420;
+    else maxV = 220;
+    var order = [];
+    if (q.kind === 'mul') {
+      var a = q.p.a, b = q.p.b;
+      var rel = mgShuffle(rng, [ans - b, ans + b, ans - a, ans + a, ans - 2, ans + 2, (a - 1) * (b - 1), (a + 1) * (b + 1)]);
+      var same = mgShuffle(rng, [ans - 10, ans + 10, ans - 20, ans + 20, ans - 30, ans + 30]);
+      var cls = mgShuffle(rng, [ans - 1, ans + 1, ans - 2, ans + 2, ans - 3, ans + 3]);
+      var big = mgShuffle(rng, [ans - 100, ans + 100, ans - 110, ans + 110, ans - 90, ans + 90]);
+      for (var i = 0; i < 8; i++) {
+        if (i < rel.length) order.push(rel[i]);
+        if (i < same.length) order.push(same[i]);
+        if (i < cls.length) order.push(cls[i]);
+      }
+      order = order.concat(big);
+    } else {
+      var near = mgShuffle(rng, [ans - 1, ans + 1, ans - 2, ans + 2, ans - 3, ans + 3]);
+      var tens = mgShuffle(rng, [ans - 10, ans + 10, ans - 9, ans + 9, ans - 11, ans + 11, ans - 20, ans + 20]);
+      if (ans < 10) {
+        order = near.slice();
+        for (var s = 0; s < tens.length; s++) {
+          if (tens[s] >= 10 && tens[s] <= 20) order.push(tens[s]);
+        }
+      } else {
+        for (var j = 0; j < 8; j++) {
+          order.push(near[j % near.length]);
+          order.push(tens[j]);
+        }
+      }
+    }
+    var extra = [ans + 4, ans - 4, ans + 5, ans - 5, ans + 6, ans - 6, ans + 7, ans - 7, ans + 8, ans - 8,
+      ans + 12, ans - 12, ans + 13, ans - 13, ans + 14, ans - 14, ans + 15, ans - 15, ans + 16, ans - 16,
+      ans + 17, ans - 17, ans + 18, ans - 18, ans + 19, ans - 19, ans + 21, ans - 21, ans + 22, ans - 22,
+      ans + 23, ans - 23, ans + 24, ans - 24, ans + 25, ans - 25, ans + 26, ans - 26, ans + 27, ans - 27];
+    order = order.concat(extra);
+    var picks = [];
+    for (var k = 0; k < order.length && picks.length < 3; k++) {
+      var v = order[k];
+      if (typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= minV && v <= maxV && v !== ans && picks.indexOf(v) === -1) picks.push(v);
+    }
+    for (var w = minV; w <= maxV && picks.length < 3; w++) {
+      if (w !== ans && picks.indexOf(w) === -1) picks.push(w);
+    }
+    return mgShuffle(rng, picks.concat([ans]));
+  }
+
+  /* --- 콤보·점수·별 --- */
+  function mgComboBonus(combo) {
+    if (combo >= 10) return 15;
+    if (combo >= 5) return 10;
+    if (combo >= 3) return 5;
+    return 0;
+  }
+  function mgPoints(combo) { return 10 + mgComboBonus(combo); }
+
+  function mgNewSessionState(mode) {
+    return { mode: mode, score: 0, correct: 0, wrong: 0, answered: 0, combo: 0, maxCombo: 0, starsEarned: 0, cleared: 0 };
+  }
+
+  /* 정답/오답 반영: state를 직접 바꾸고 결과를 돌려준다 */
+  function mgAnswerResult(state, q, chosen) {
+    var ok = chosen === q.a;
+    var res = { ok: ok, pts: 0, star: 0, combo: 0 };
+    if (ok) {
+      state.combo += 1;
+      if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+      state.correct += 1;
+      res.pts = mgPoints(state.combo);
+      res.combo = state.combo;
+      state.score += res.pts;
+      if (state.correct % 5 === 0) { res.star = 1; state.starsEarned += 1; }
+    } else {
+      state.combo = 0;
+      state.wrong += 1;
+      state.score += 0;
+    }
+    state.answered += 1;
+    return res;
+  }
+
+  /* 세션 종료 보너스 별 */
+  function mgFinishBonus(state) {
+    var bonus = 0;
+    if (state.mode === 'speed') { if (state.correct >= 15) bonus = 1; }
+    else if (state.mode === 'wrong') { bonus = 0; }
+    else { if (state.correct >= 8) bonus = 1; }
+    state.starsEarned += bonus;
+    return bonus;
+  }
+
+  /* --- 오답 노트 --- */
+  function mgWrongAdd(list, q, now) {
+    var item = { q: q.q, a: q.a, kind: q.kind, p: { a: q.p.a, b: q.p.b }, ts: now || 0 };
+    var out = list.filter(function(x){ return x.q !== q.q; });
+    out.unshift(item);
+    return out.slice(0, MG_MAX_WRONG);
+  }
+  function mgWrongRemove(list, qtext) {
+    var before = list.length;
+    var out = list.filter(function(x){ return x.q !== qtext; });
+    return { list: out, removed: out.length !== before };
+  }
+
+  /* --- 점수·날짜 기록 --- */
+  function mgBestKey(mode) { return 'mg:best:' + mode; }
+  function mgTodayKey(d) {
+    var y = d.getFullYear();
+    var m = ('0' + (d.getMonth() + 1)).slice(-2);
+    var dd = ('0' + d.getDate()).slice(-2);
+    return 'mg:today:' + y + '-' + m + '-' + dd;
+  }
+  function mgBestUpdate(prevBest, score) {
+    var prev = (typeof prevBest === 'number' && isFinite(prevBest)) ? prevBest : -1;
+    return { best: Math.max(prev, score), isNew: score > prev && score > 0 };
+  }
+  function mgFormatTime(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return m + ':' + (r < 10 ? '0' + r : String(r));
+  }
+  /* ==== MG LOGIC END ==== */
+
+  /* ---------------- 저장소 ---------------- */
+  var K = {
+    stars: 'mg:stars',
+    wrong: 'mg:wrong',
+    selGugudan: 'mg:sel:gugudan',
+    selAddsub: 'mg:sel:addsub'
+  };
+  function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+  function lsSet(k, v){ try { localStorage.setItem(k, String(v)); } catch(e){} }
+  function lsRemove(k){ try { localStorage.removeItem(k); } catch(e){} }
+  function readInt(k, def){ var v = parseInt(lsGet(k), 10); return isFinite(v) ? v : def; }
+
+  function readWrong(){
+    try {
+      var raw = lsGet(K.wrong);
+      if (!raw) return [];
+      var arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      return arr.filter(function(x){
+        return x && typeof x.q === 'string' && typeof x.a === 'number' &&
+          (x.kind === 'mul' || x.kind === 'add' || x.kind === 'sub') &&
+          x.p && typeof x.p.a === 'number' && typeof x.p.b === 'number';
+      });
+    } catch(e){ return []; }
+  }
+  function writeWrong(list){ lsSet(K.wrong, JSON.stringify(list)); }
+
+  function pruneTodayKeys(){
+    try {
+      var today = new Date(); today.setHours(0, 0, 0, 0);
+      var cutoff = new Date(today.getTime() - 7 * 86400000);
+      var cutKey = mgTodayKey(cutoff);
+      var dead = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('mg:today:') === 0 && k < cutKey) dead.push(k);
+      }
+      for (var j = 0; j < dead.length; j++) lsRemove(dead[j]);
+    } catch(e){}
+  }
+
+  /* ---------------- 상태 ---------------- */
+  var ui = {
+    dan: readInt(K.selGugudan, 0),
+    level: lsGet(K.selAddsub) === 'normal' ? 'normal' : 'easy'
+  };
+  ui.dan = Number(ui.dan);
+  if (ui.dan !== -2 && ui.dan !== -1 && ui.dan !== 0 && (ui.dan < 2 || ui.dan > 20)) ui.dan = 0;
+  var stars = Math.max(0, readInt(K.stars, 0));
+  var wrongList = readWrong();
+  var session = null;
+
+  function $(s){ return document.querySelector(s); }
+
+  /* ---------------- 효과음 (AudioContext 있을 때만) ---------------- */
+  var audioCtx = null;
+  function unlockAudio(){
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch(e){ audioCtx = null; }
+  }
+  function tone(freq, at, dur){
+    try {
+      if (!audioCtx) return;
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.06, at + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(at); o.stop(at + dur + 0.02);
+    } catch(e){}
+  }
+  function playTone(kind){
+    try {
+      if (!audioCtx) return;
+      var t = audioCtx.currentTime;
+      if (kind === 'ok') { tone(660, t, 0.08); tone(880, t + 0.08, 0.12); }
+      else if (kind === 'bad') { tone(220, t, 0.2); }
+      else if (kind === 'star') { tone(1046, t, 0.1); }
+    } catch(e){}
+  }
+
+  /* ---------------- 홈 렌더 ---------------- */
+  function bestHtml(mode){
+    var n = parseInt(lsGet(mgBestKey(mode)), 10);
+    if (isFinite(n) && n > 0) return '최고 <b>' + n + '점</b>';
+    return '최고 기록 없음';
+  }
+  function maxBest(){
+    var modes = ['gugudan', 'addsub', 'speed', 'practice'];
+    var top = 0;
+    for (var i = 0; i < modes.length; i++) {
+      var n = parseInt(lsGet(mgBestKey(modes[i])), 10);
+      if (isFinite(n) && n > top) top = n;
+    }
+    return top;
+  }
+  function buildDanChips(){
+    var box = $('#danChips');
+    box.innerHTML = '';
+    var list = [
+      { v: 0, label: '전체 2~20' },
+      { v: -1, label: '기본 2~9' },
+      { v: -2, label: '도전 10~20' }
+    ];
+    for (var d = 2; d <= 20; d++) list.push({ v: d, label: d + '단' });
+    list.forEach(function(o){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (ui.dan === o.v ? ' on' : '');
+      b.textContent = o.label;
+      b.dataset.value = String(o.v);
+      b.setAttribute('aria-pressed', ui.dan === o.v ? 'true' : 'false');
+      b.addEventListener('click', function(){
+        ui.dan = o.v;
+        lsSet(K.selGugudan, o.v);
+        syncChips();
+      });
+      box.appendChild(b);
+    });
+  }
+  function buildLevelChips(){
+    var box = $('#levelChips');
+    box.innerHTML = '';
+    var list = [{ v: 'easy', label: '쉬움 · 1~2학년' }, { v: 'normal', label: '보통 · 3~4학년' }];
+    list.forEach(function(o){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (ui.level === o.v ? ' on' : '');
+      b.textContent = o.label;
+      b.dataset.value = o.v;
+      b.setAttribute('aria-pressed', ui.level === o.v ? 'true' : 'false');
+      b.addEventListener('click', function(){
+        ui.level = o.v;
+        lsSet(K.selAddsub, o.v);
+        syncChips();
+      });
+      box.appendChild(b);
+    });
+  }
+  function syncChips(){
+    var dc = $('#danChips').children;
+    for (var i = 0; i < dc.length; i++) {
+      var on = Number(dc[i].dataset.value) === ui.dan;
+      dc[i].classList.toggle('on', on);
+      dc[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    var lc = $('#levelChips').children;
+    for (var j = 0; j < lc.length; j++) {
+      var on2 = lc[j].dataset.value === ui.level;
+      lc[j].classList.toggle('on', on2);
+      lc[j].setAttribute('aria-pressed', on2 ? 'true' : 'false');
+    }
+  }
+
+  function renderWrong(){
+    var listEl = $('#wrongList');
+    var btn = $('#wrongPracticeBtn');
+    var emptyEl = $('#wrongEmpty');
+    var countEl = $('#wrongCount');
+    listEl.innerHTML = '';
+    countEl.textContent = wrongList.length ? wrongList.length + '개' : '';
+    if (!wrongList.length) {
+      emptyEl.hidden = false;
+      btn.hidden = true;
+      return;
+    }
+    emptyEl.hidden = true;
+    btn.hidden = false;
+    btn.textContent = '틀린 문제 다시 풀기 (' + Math.min(wrongList.length, 10) + '문제)';
+    wrongList.forEach(function(it){
+      var li = document.createElement('li');
+      li.className = 'wrong-item';
+      var q = document.createElement('span');
+      q.className = 'wq';
+      q.textContent = it.q + ' = ?';
+      var a = document.createElement('span');
+      a.className = 'wa';
+      a.appendChild(document.createTextNode('정답 '));
+      var b = document.createElement('b');
+      b.textContent = String(it.a);
+      a.appendChild(b);
+      li.appendChild(q);
+      li.appendChild(a);
+      listEl.appendChild(li);
+    });
+  }
+
+  function renderHome(){
+    $('#todayCount').textContent = String(readInt(mgTodayKey(new Date()), 0));
+    $('#starCount').textContent = stars + '개';
+    var top = maxBest();
+    $('#topBest').textContent = top > 0 ? top + '점' : '0점';
+    $('#bestGugudan').innerHTML = bestHtml('gugudan');
+    $('#bestAddsub').innerHTML = bestHtml('addsub');
+    $('#bestSpeed').innerHTML = bestHtml('speed');
+    $('#bestPractice').innerHTML = bestHtml('practice');
+    syncChips();
+    renderWrong();
+  }
+
+  function showScreen(name){
+    $('#home').hidden = name !== 'home';
+    $('#game').hidden = name !== 'game';
+    $('#result').hidden = name !== 'result';
+    try { window.scrollTo(0, 0); } catch(e){}
+  }
+
+  /* ---------------- 게임 시작 ---------------- */
+  function modeTitle(mode, opts){
+    if (mode === 'gugudan') {
+      if (opts.dan === 0) return '구구단 · 전체 2~20단';
+      if (opts.dan === -1) return '구구단 · 기본 2~9단';
+      if (opts.dan === -2) return '구구단 · 도전 10~20단';
+      return '구구단 · ' + opts.dan + '단';
+    }
+    if (mode === 'addsub') return opts.level === 'normal' ? '덧셈·뺄셈 · 보통' : '덧셈·뺄셈 · 쉬움';
+    if (mode === 'speed') return '스피드 60초';
+    if (mode === 'practice') return '10문제 연습';
+    return '오답 노트 다시 풀기';
+  }
+
+  function startSession(mode, override){
+    var opts = {};
+    if (mode === 'gugudan') opts.dan = (override && typeof override.dan === 'number') ? override.dan : ui.dan;
+    else if (mode === 'addsub') opts.level = (override && override.level) ? override.level : ui.level;
+    else if (mode === 'wrong') {
+      if (!wrongList.length) { goHome(); return; }
+      opts.items = wrongList.slice();
+      opts.renderKey = JSON.stringify(wrongList.map(function(x){ return x.q; }));
+    }
+
+    var questions;
+    if (mode === 'speed') questions = [mgSpeedQ(Math.random, null)];
+    else if (mode === 'wrong') questions = mgBuildQuestions('wrong', { items: opts.items }, Math.random);
+    else if (mode === 'gugudan') questions = mgBuildQuestions('gugudan', { dan: opts.dan, count: 10 }, Math.random);
+    else if (mode === 'addsub') questions = mgBuildQuestions('addsub', { level: opts.level, count: 10 }, Math.random);
+    else questions = mgBuildQuestions('practice', { count: 10 }, Math.random);
+
+    if (!questions.length) { goHome(); return; }
+
+    session = mgNewSessionState(mode);
+    session.opts = opts;
+    session.questions = questions;
+    session.idx = 0;
+    session.locked = false;
+    session.finished = false;
+    session.timeLimit = mode === 'speed' ? 60000 : 0;
+    session.deadline = 0;
+    session.timerId = null;
+    session.fbTimer = null;
+    session.prevKey = mgQKey(questions[0].q);
+    session.wrongQs = [];
+    session.bonus = 0;
+    session.isNew = false;
+    session.current = null;
+
+    $('#gameTitle').textContent = modeTitle(mode, opts);
+    $('#timerBox').hidden = mode !== 'speed';
+    $('#timerFill').style.width = '100%';
+    $('#timerFill').classList.remove('low');
+    $('#comboBadge').hidden = true;
+    $('#comboBadge').dataset.last = '';
+    $('#scoreVal').textContent = '0';
+
+    showScreen('game');
+    if (session.timeLimit) startTimer();
+    showQuestion(questions[0]);
+  }
+
+  function updateHud(){
+    if (!session) return;
+    $('#scoreVal').textContent = String(session.score);
+    var badge = $('#comboBadge');
+    if (session.combo >= 2) {
+      badge.hidden = false;
+      $('#comboVal').textContent = String(session.combo);
+      if (badge.dataset.last !== String(session.combo)) {
+        badge.dataset.last = String(session.combo);
+        badge.classList.remove('pop');
+        void badge.offsetWidth;
+        badge.classList.add('pop');
+      }
+    } else {
+      badge.hidden = true;
+      badge.dataset.last = '';
+    }
+    if (session.mode !== 'speed') {
+      var total = session.questions.length;
+      var cur = Math.min(session.idx + 1, total);
+      $('#gameProgress').textContent = cur + ' / ' + total;
+    }
+  }
+
+  function showQuestion(q){
+    session.current = q;
+    session.locked = false;
+    $('#qText').textContent = q.q + ' = ?';
+    var fb = $('#feedback');
+    fb.textContent = '';
+    fb.className = 'feedback';
+    var choicesEl = $('#choices');
+    choicesEl.innerHTML = '';
+    var opts = mgChoices(q, Math.random);
+    opts.forEach(function(v){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'choice';
+      b.textContent = String(v);
+      b.addEventListener('click', function(){ onAnswer(v, b); });
+      choicesEl.appendChild(b);
+    });
+    updateHud();
+  }
+
+  function startTimer(){
+    session.deadline = Date.now() + session.timeLimit;
+    tickTimer();
+    session.timerId = setInterval(tickTimer, 100);
+  }
+  function tickTimer(){
+    if (!session || session.finished) return;
+    var left = Math.max(0, session.deadline - Date.now());
+    var fill = $('#timerFill');
+    fill.style.width = (left / session.timeLimit * 100).toFixed(1) + '%';
+    fill.classList.toggle('low', left <= 10000);
+    if (session.mode === 'speed') $('#gameProgress').textContent = mgFormatTime(left);
+    if (left <= 0) {
+      if (session.timerId) { clearInterval(session.timerId); session.timerId = null; }
+      finishSession();
+    }
+  }
+
+  function onAnswer(v, btn){
+    if (!session || session.locked || session.finished) return;
+    session.locked = true;
+    unlockAudio();
+
+    var q = session.current;
+    var res = mgAnswerResult(session, q, v);
+
+    /* 오늘 푼 문제 +1 */
+    var tk = mgTodayKey(new Date());
+    lsSet(tk, readInt(tk, 0) + 1);
+
+    var buttons = Array.prototype.slice.call(document.querySelectorAll('#choices .choice'));
+    var fb = $('#feedback');
+
+    if (res.ok) {
+      if (res.star) {
+        stars += res.star;
+        lsSet(K.stars, stars);
+      }
+      var rm = mgWrongRemove(wrongList, q.q);
+      if (rm.removed) {
+        wrongList = rm.list;
+        writeWrong(wrongList);
+        if (session.mode === 'wrong') session.cleared += 1;
+      }
+      var parts = ['정답! +' + res.pts + '점'];
+      if (res.star) parts.push('별 +1');
+      if (rm.removed) parts.push('오답 노트에서 지웠어요');
+      buttons.forEach(function(b){
+        if (b.textContent === String(q.a)) b.classList.add('ok');
+        else b.classList.add('dim');
+        b.disabled = true;
+      });
+      fb.textContent = parts.join(' · ');
+      fb.className = 'feedback ok';
+      playTone('ok');
+      if (res.star) setTimeout(function(){ playTone('star'); }, 130);
+    } else {
+      wrongList = mgWrongAdd(wrongList, q, Date.now());
+      writeWrong(wrongList);
+      session.wrongQs.push({ q: q.q, a: q.a });
+      buttons.forEach(function(b){
+        if (b === btn) b.classList.add('bad');
+        else if (b.textContent === String(q.a)) b.classList.add('ok');
+        else b.classList.add('dim');
+        b.disabled = true;
+      });
+      fb.textContent = '아쉬워요! 정답은 ' + q.a;
+      fb.className = 'feedback bad';
+      playTone('bad');
+    }
+    updateHud();
+
+    var wait = res.ok ? 650 : 1150;
+    session.fbTimer = setTimeout(function(){
+      if (!session) return;
+      session.fbTimer = null;
+      advance();
+    }, wait);
+  }
+
+  function advance(){
+    if (!session || session.finished) return;
+    if (session.mode === 'speed') {
+      session.idx += 1;
+      var q = mgSpeedQ(Math.random, session.prevKey);
+      session.prevKey = mgQKey(q.q);
+      showQuestion(q);
+      return;
+    }
+    session.idx += 1;
+    if (session.idx >= session.questions.length) { finishSession(); return; }
+    showQuestion(session.questions[session.idx]);
+  }
+
+  /* ---------------- 결과 ---------------- */
+  function finishSession(){
+    if (!session || session.finished) return;
+    session.finished = true;
+    if (session.timerId) { clearInterval(session.timerId); session.timerId = null; }
+    if (session.fbTimer) { clearTimeout(session.fbTimer); session.fbTimer = null; }
+
+    var bonus = mgFinishBonus(session);
+    if (bonus) {
+      stars += bonus;
+      lsSet(K.stars, stars);
+    }
+    session.bonus = bonus;
+
+    if (session.mode !== 'wrong') {
+      var cur = parseInt(lsGet(mgBestKey(session.mode)), 10);
+      var upd = mgBestUpdate(isFinite(cur) ? cur : -1, session.score);
+      session.isNew = upd.isNew;
+      if (upd.isNew) lsSet(mgBestKey(session.mode), upd.best);
+    }
+    renderResult();
+    showScreen('result');
+  }
+
+  function renderResult(){
+    if (!session) return;
+    var s = session;
+    var kicker = s.mode === 'speed' ? '60초 끝!' : s.mode === 'wrong' ? '오답 노트 다시 풀기 완료!' : '10문제 완료!';
+    $('#resKicker').textContent = kicker;
+    $('#resScore').textContent = String(s.score);
+    $('#resRecord').hidden = !s.isNew;
+
+    var total = s.mode === 'speed' ? s.answered : s.questions.length;
+    $('#resCorrect').textContent = s.correct + ' / ' + total;
+    $('#resCombo').textContent = s.maxCombo + '연속';
+    $('#resStars').textContent = '+' + s.starsEarned + '개';
+
+    var card = $('#resWrongCard');
+    var list = $('#resWrongList');
+    list.innerHTML = '';
+    if (s.wrongQs.length) {
+      card.hidden = false;
+      $('#resWrongTitle').textContent = s.mode === 'wrong' ? '이번에 다시 틀린 문제' : '이번에 틀린 문제';
+      s.wrongQs.forEach(function(it){
+        var li = document.createElement('li');
+        li.className = 'wrong-item';
+        var q = document.createElement('span');
+        q.className = 'wq';
+        q.textContent = it.q + ' = ?';
+        var a = document.createElement('span');
+        a.className = 'wa';
+        a.appendChild(document.createTextNode('정답 '));
+        var b = document.createElement('b');
+        b.textContent = String(it.a);
+        a.appendChild(b);
+        li.appendChild(q);
+        li.appendChild(a);
+        list.appendChild(li);
+      });
+    } else {
+      card.hidden = true;
+    }
+    $('#againBtn').textContent = s.mode === 'wrong' ? '남은 오답 다시 풀기' : '한 번 더';
+  }
+
+  function goHome(){
+    if (session) {
+      session.finished = true;
+      if (session.timerId) { clearInterval(session.timerId); session.timerId = null; }
+      if (session.fbTimer) { clearTimeout(session.fbTimer); session.fbTimer = null; }
+      session = null;
+    }
+    renderHome();
+    showScreen('home');
+  }
+
+  /* ---------------- 이벤트 연결 ---------------- */
+  $('#startGugudan').addEventListener('click', function(){ unlockAudio(); startSession('gugudan'); });
+  $('#startAddsub').addEventListener('click', function(){ unlockAudio(); startSession('addsub'); });
+  $('#startSpeed').addEventListener('click', function(){ unlockAudio(); startSession('speed'); });
+  $('#startPractice').addEventListener('click', function(){ unlockAudio(); startSession('practice'); });
+  $('#wrongPracticeBtn').addEventListener('click', function(){ unlockAudio(); startSession('wrong'); });
+  $('#backBtn').addEventListener('click', function(){ goHome(); });
+  $('#homeBtn').addEventListener('click', function(){ goHome(); });
+  $('#againBtn').addEventListener('click', function(){
+    if (!session) { goHome(); return; }
+    var mode = session.mode;
+    if (mode === 'wrong') {
+      if (!wrongList.length) { goHome(); return; }
+      startSession('wrong');
+    } else {
+      startSession(mode, session.opts);
+    }
+  });
+
+  /* ---------------- 시작 ---------------- */
+  pruneTodayKeys();
+  buildDanChips();
+  buildLevelChips();
+  renderHome();
+  showScreen('home');
+})();
+</script>
+</body>
+</html>
